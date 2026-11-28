@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Solstice",
   "short_name": "Solstice",
-  "version": "1.0.48",
+  "version": "1.0.49",
   "description": "Solstice utilities for GOLDEN HOUR and Potato Epic.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -180,6 +180,7 @@
       "js": [
         "extension/native-guard.js",
         "extension/potato-game-bridge.js",
+        "extension/creative-legacy.js",
         "modules/Visual/ESP.js",
         "modules/Combat/AimBot.js",
         "modules/Combat/TriggerBot.js",
