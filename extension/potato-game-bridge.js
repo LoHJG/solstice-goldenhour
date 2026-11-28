@@ -961,11 +961,7 @@
         return false;
       }
 
-      try {
-        return JSON.parse(event.data)?.t === 'icq';
-      } catch {
-        return false;
-      }
+      return true;
     }
 
     function withCleanFindings(handler, thisArg, event) {
