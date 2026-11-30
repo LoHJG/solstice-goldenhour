@@ -74,6 +74,7 @@
     if (potato) {
       config.attackThroughWalls = Boolean(setting(module, 'Attack through walls', true));
       config.randomAimPoint = Boolean(setting(module, 'Random aim point', false));
+      config.moveFix = Boolean(setting(module, 'Move Fix', false));
     } else {
       config.wallCheck = Boolean(setting(module, 'Wall Check', true));
       config.ads = Boolean(setting(module, 'ADS', false));
@@ -134,6 +135,12 @@
         t: 'b',
         n: 'Random aim point',
         d: 'Aims at a random point inside the head AABB each shot.',
+        v: 0
+      },
+      {
+        t: 'b',
+        n: 'Move Fix',
+        d: 'Keeps your movement direction while aura rotates, like Rise movement correction.',
         v: 0
       }
     );
@@ -829,7 +836,8 @@
       mode: 'Switch',
       range: 20,
       attackThroughWalls: true,
-      randomAimPoint: false
+      randomAimPoint: false,
+      moveFix: false
     };
     let target = null;
     let singleTarget = null;
@@ -844,6 +852,9 @@
     let multiVolley = false;
     let originalGetBlock = null;
     let propsPlayer = null;
+    let actualPlayerYaw = 0;
+    let moveFixState = null;
+    let clientMoveFixState = null;
     let netTickInstalled = false;
     let fireHooksInstalled = false;
     let auraMouseForced = false;
@@ -997,6 +1008,170 @@
       }
     }
 
+    function movementYaw(yaw, forward, strafe) {
+      let angle = (Number(yaw) || 0) * 180 / Math.PI;
+
+      if (forward < 0) {
+        angle += 180;
+      }
+
+      let factor = 1;
+
+      if (forward < 0) {
+        factor = -0.5;
+      } else if (forward > 0) {
+        factor = 0.5;
+      }
+
+      if (strafe > 0) {
+        angle -= 90 * factor;
+      }
+
+      if (strafe < 0) {
+        angle += 90 * factor;
+      }
+
+      return angle;
+    }
+
+    function angleDistance(a, b) {
+      let difference = (a - b) % 360;
+
+      if (difference > 180) {
+        difference -= 360;
+      }
+
+      if (difference < -180) {
+        difference += 360;
+      }
+
+      return Math.abs(difference);
+    }
+
+    function applyMoveFix(input, fromYaw, toYaw) {
+      const forward = Number(input?.fwd) || 0;
+      const strafe = Number(input?.strafe) || 0;
+
+      if (!forward && !strafe) {
+        return input;
+      }
+
+      const wanted = movementYaw(fromYaw, forward, strafe);
+      let best = Infinity;
+      let bestForward = forward;
+      let bestStrafe = strafe;
+
+      for (let candidateForward = -1; candidateForward <= 1; candidateForward++) {
+        for (let candidateStrafe = -1; candidateStrafe <= 1; candidateStrafe++) {
+          if (!candidateForward && !candidateStrafe) {
+            continue;
+          }
+
+          const angle = movementYaw(toYaw, candidateForward, candidateStrafe);
+          const distance = angleDistance(wanted, angle);
+
+          if (distance < best) {
+            best = distance;
+            bestForward = candidateForward;
+            bestStrafe = candidateStrafe;
+          }
+        }
+      }
+
+      return {
+        ...input,
+        fwd: bestForward,
+        strafe: bestStrafe
+      };
+    }
+
+    function installMoveFixHook(game) {
+      if (!game || typeof game.readInput !== 'function') {
+        return;
+      }
+
+      const originalReadInput = game.readInput;
+
+      if (originalReadInput.__solsticeMoveFix) {
+        return;
+      }
+
+      const wrapped = function auraReadInput(...args) {
+        const input = originalReadInput.apply(this, args);
+
+        if (!config.moveFix) {
+          return input;
+        }
+
+        if (moveFixState) {
+          return applyMoveFix(input, moveFixState.fromYaw, moveFixState.toYaw);
+        }
+
+        if (!renderAim || !Number(input?.fwd) && !Number(input?.strafe)) {
+          return input;
+        }
+
+        const player = window.game?.player;
+
+        if (!player) {
+          return input;
+        }
+
+        const fromYaw = player === propsPlayer
+          ? actualPlayerYaw
+          : Number(player.yaw) || 0;
+        clientMoveFixState = {
+          fromYaw,
+          toYaw: renderAim.yaw
+        };
+
+        return applyMoveFix(input, fromYaw, renderAim.yaw);
+      };
+
+      try {
+        Object.defineProperty(wrapped, '__solsticeMoveFix', { value: true });
+      } catch {
+
+      }
+
+      game.readInput = wrapped;
+    }
+
+    function installClientMoveFix(player) {
+      if (!player || typeof player.tick !== 'function' || player.tick.__solsticeMoveFix) {
+        return;
+      }
+
+      const originalTick = player.tick;
+
+      const wrapped = function auraPlayerTick(...args) {
+        const state = clientMoveFixState;
+        const jumping = Boolean(args[0]?.jump);
+        clientMoveFixState = null;
+
+        if (!config.moveFix || (!state && !(jumping && renderAim))) {
+          return originalTick.apply(this, args);
+        }
+
+        const oldYaw = aimYaw;
+        aimYaw = state ? state.toYaw : renderAim.yaw;
+
+        try {
+          return originalTick.apply(this, args);
+        } finally {
+          aimYaw = oldYaw;
+        }
+      };
+
+      try {
+        Object.defineProperty(wrapped, '__solsticeMoveFix', { value: true });
+      } catch {
+
+      }
+
+      player.tick = wrapped;
+    }
+
     function installProps(player) {
       if (propsPlayer === player || !player || Object.getOwnPropertyDescriptor(player, 'yaw')?.get) {
         return;
@@ -1011,6 +1186,7 @@
 
       let actualYaw = Number(player.yaw) || 0;
       let actualPitch = Number(player.pitch) || 0;
+      actualPlayerYaw = actualYaw;
 
       try {
         Object.defineProperty(player, 'yaw', {
@@ -1021,6 +1197,7 @@
           },
           set(value) {
             actualYaw = Number(value) || 0;
+            actualPlayerYaw = actualYaw;
           }
         });
 
@@ -1096,9 +1273,17 @@
         }
 
         installProps(game.player);
+        installMoveFixHook(game);
 
         const oldYaw = aimYaw;
         const oldPitch = aimPitch;
+        const oldMoveFix = moveFixState;
+        const fromYaw = propsPlayer === game.player
+          ? actualPlayerYaw
+          : Number(game.player.yaw) || 0;
+        moveFixState = config.moveFix
+          ? { fromYaw, toYaw: renderAim.yaw }
+          : null;
         aimYaw = renderAim.yaw;
         aimPitch = renderAim.pitch;
 
@@ -1107,6 +1292,7 @@
         } finally {
           aimYaw = oldYaw;
           aimPitch = oldPitch;
+          moveFixState = oldMoveFix;
         }
       };
 
@@ -1498,7 +1684,8 @@
         mode,
         range: Number.isFinite(range) ? bridge.clamp(range, 0, 1000) : 20,
         attackThroughWalls: data.attackThroughWalls !== false,
-        randomAimPoint: data.randomAimPoint === true
+        randomAimPoint: data.randomAimPoint === true,
+        moveFix: data.moveFix === true
       };
       enabled = Boolean(data.enabled);
       randomAimEpoch++;
@@ -1584,6 +1771,8 @@
       };
       installRenderHook(window.game);
       installProps(window.game?.player);
+      installMoveFixHook(window.game);
+      installClientMoveFix(window.game?.player);
       installTriggerHook(window.game);
       installFireHooks(window.XZ);
       installNetTickHook();
