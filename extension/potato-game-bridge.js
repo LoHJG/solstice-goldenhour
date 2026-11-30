@@ -784,6 +784,16 @@
   function headPoint(actor, out = makeVector()) {
     const entity = actor?._entity;
     if (!entity) return out.set(0, 0, 0);
+
+    const head = headBox(actor);
+    if (head) {
+      return out.set(
+        (head[0] + head[3]) * 0.5,
+        (head[1] + head[4]) * 0.5,
+        (head[2] + head[5]) * 0.5
+      );
+    }
+
     const aim = entityAimPoint(entity);
     return out.set(aim.x, aim.y, aim.z);
   }

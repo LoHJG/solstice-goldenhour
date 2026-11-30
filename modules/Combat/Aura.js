@@ -883,32 +883,38 @@
 
       const key = actor._entity || actor;
       const cached = randomAimCache.get(key);
-
-      if (cached && cached.epoch === randomAimEpoch) {
-        return cached.point;
-      }
-
       const box = typeof bridge.headBox === 'function' ? bridge.headBox(actor) : null;
 
       if (!box || box.length < 6 || !box.every((value) => Number.isFinite(Number(value)))) {
         return null;
       }
 
-      const inset = 0.02;
+      let placement = cached && cached.epoch === randomAimEpoch ? cached : null;
+
+      if (!placement) {
+        const random = () => (Math.random() + Math.random()) * 0.5;
+        placement = {
+          epoch: randomAimEpoch,
+          u: random(),
+          v: random(),
+          w: random()
+        };
+        randomAimCache.set(key, placement);
+      }
+
+      const inset = 0.04;
       const minX = Number(box[0]) + inset;
       const minY = Number(box[1]) + inset;
       const minZ = Number(box[2]) + inset;
       const maxX = Number(box[3]) - inset;
       const maxY = Number(box[4]) - inset;
       const maxZ = Number(box[5]) - inset;
-      const point = {
-        x: minX + Math.random() * Math.max(0, maxX - minX),
-        y: minY + Math.random() * Math.max(0, maxY - minY),
-        z: minZ + Math.random() * Math.max(0, maxZ - minZ)
-      };
 
-      randomAimCache.set(key, { epoch: randomAimEpoch, point });
-      return point;
+      return {
+        x: minX + placement.u * Math.max(0, maxX - minX),
+        y: minY + placement.v * Math.max(0, maxY - minY),
+        z: minZ + placement.w * Math.max(0, maxZ - minZ)
+      };
     }
 
     function validTarget(context, actor, eye) {
@@ -1156,12 +1162,69 @@
       };
     }
 
+    function currentAimInjection() {
+      if (!enabled || !target) {
+        return null;
+      }
+
+      const aim = window.SolsticeAuraAimPoint;
+
+      if (!aim || !aim.point || !aim.origin) {
+        return null;
+      }
+
+      if (performance.now() - Number(aim.at || 0) > 150) {
+        return null;
+      }
+
+      return aim;
+    }
+
     function installFireHooks(xz) {
       if (fireHooksInstalled || !xz) {
         return;
       }
 
       fireHooksInstalled = true;
+
+      if (typeof xz.trace === 'function' && !xz.trace.__solsticeAuraTrace) {
+        const originalTrace = xz.trace;
+        const wrappedTrace = function auraTrace(game, shooter, origin, direction, ...rest) {
+          const aim = currentAimInjection();
+
+          if (aim && game?.player && shooter === game.player) {
+            const dx = aim.point.x - origin[0];
+            const dy = aim.point.y - origin[1];
+            const dz = aim.point.z - origin[2];
+            const length = Math.hypot(dx, dy, dz);
+
+            if (length > 0.001) {
+              direction = [dx / length, dy / length, dz / length];
+            }
+          }
+
+          return originalTrace.call(this, game, shooter, origin, direction, ...rest);
+        };
+
+        Object.defineProperty(wrappedTrace, '__solsticeAuraTrace', { value: true });
+        xz.trace = wrappedTrace;
+      }
+
+      if (typeof xz.tracer === 'function' && !xz.tracer.__solsticeAuraTracer) {
+        const originalTracer = xz.tracer;
+        const wrappedTracer = function auraTracer(game, origin, endpoint, ...rest) {
+          const aim = currentAimInjection();
+
+          if (aim && game?.player) {
+            endpoint = [aim.point.x, aim.point.y, aim.point.z];
+          }
+
+          return originalTracer.call(this, game, origin, endpoint, ...rest);
+        };
+
+        Object.defineProperty(wrappedTracer, '__solsticeAuraTracer', { value: true });
+        xz.tracer = wrappedTracer;
+      }
 
       if (typeof xz.fireSoundOf === 'function' && !xz.fireSoundOf.__solsticeAuraFireSound) {
         const originalFireSoundOf = xz.fireSoundOf;
