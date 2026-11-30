@@ -166,7 +166,8 @@ const S={
   picker:null, pickerDrag:null,
   tooltip:'', tipAlpha:1, clickAnim:1, bindBool:null, binding:null,
   hintKilled:false,
-  hudEditor:false
+  hudEditor:false,
+  riseTheme:-1
 };
 
 const HUD_LAYOUT_KEY='solstice.hud.layout';

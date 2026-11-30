@@ -73,6 +73,7 @@
 
     if (potato) {
       config.attackThroughWalls = Boolean(setting(module, 'Attack through walls', true));
+      config.randomAimPoint = Boolean(setting(module, 'Random aim point', false));
     } else {
       config.wallCheck = Boolean(setting(module, 'Wall Check', true));
       config.ads = Boolean(setting(module, 'ADS', false));
@@ -122,12 +123,20 @@
       auraMode.vals = ['Single', 'Multi', 'Switch'];
     }
 
-    settings.push({
-      t: 'b',
-      n: 'Attack through walls',
-      d: 'Whether or not to attack through walls',
-      v: 1
-    });
+    settings.push(
+      {
+        t: 'b',
+        n: 'Attack through walls',
+        d: 'Whether or not to attack through walls',
+        v: 1
+      },
+      {
+        t: 'b',
+        n: 'Random aim point',
+        d: 'Aims at a random point inside the head AABB each shot.',
+        v: 0
+      }
+    );
   } else {
     settings.push(
       {
@@ -819,11 +828,14 @@
     let config = {
       mode: 'Switch',
       range: 20,
-      attackThroughWalls: true
+      attackThroughWalls: true,
+      randomAimPoint: false
     };
     let target = null;
     let singleTarget = null;
     let aimScratch = null;
+    let randomAimEpoch = 0;
+    const randomAimCache = new WeakMap();
     let renderAim = null;
     let aimPoint = null;
     let aimYaw = null;
@@ -864,6 +876,41 @@
       };
     }
 
+    function randomHeadAim(actor) {
+      if (!config.randomAimPoint || !actor) {
+        return null;
+      }
+
+      const key = actor._entity || actor;
+      const cached = randomAimCache.get(key);
+
+      if (cached && cached.epoch === randomAimEpoch) {
+        return cached.point;
+      }
+
+      const box = typeof bridge.headBox === 'function' ? bridge.headBox(actor) : null;
+
+      if (!box || box.length < 6 || !box.every((value) => Number.isFinite(Number(value)))) {
+        return null;
+      }
+
+      const inset = 0.02;
+      const minX = Number(box[0]) + inset;
+      const minY = Number(box[1]) + inset;
+      const minZ = Number(box[2]) + inset;
+      const maxX = Number(box[3]) - inset;
+      const maxY = Number(box[4]) - inset;
+      const maxZ = Number(box[5]) - inset;
+      const point = {
+        x: minX + Math.random() * Math.max(0, maxX - minX),
+        y: minY + Math.random() * Math.max(0, maxY - minY),
+        z: minZ + Math.random() * Math.max(0, maxZ - minZ)
+      };
+
+      randomAimCache.set(key, { epoch: randomAimEpoch, point });
+      return point;
+    }
+
     function validTarget(context, actor, eye) {
       if (!actor || actor.alive === false || !bridge.isEnemy(actor, context.player)) {
         return null;
@@ -871,6 +918,12 @@
 
       const point = aimScratch || (aimScratch = context.player.pos.clone());
       bridge.headPoint(actor, point);
+
+      const randomHead = randomHeadAim(actor);
+
+      if (randomHead) {
+        point.set(randomHead.x, randomHead.y, randomHead.z);
+      }
 
       const dx = point.x - eye.x;
       const dy = point.y - eye.y;
@@ -1170,6 +1223,7 @@
             return;
           }
 
+          randomAimEpoch++;
           clearFireAim();
           setFireHeld(false);
 
@@ -1380,9 +1434,11 @@
       config = {
         mode,
         range: Number.isFinite(range) ? bridge.clamp(range, 0, 1000) : 20,
-        attackThroughWalls: data.attackThroughWalls !== false
+        attackThroughWalls: data.attackThroughWalls !== false,
+        randomAimPoint: data.randomAimPoint === true
       };
       enabled = Boolean(data.enabled);
+      randomAimEpoch++;
 
       if (!enabled) {
         target = null;
@@ -1390,6 +1446,7 @@
         renderAim = null;
         aimPoint = null;
         window.SolsticeAuraTarget = null;
+        window.SolsticeAuraAimPoint = null;
         setAuraMouseHeld(false);
         clearFireAim();
         setFireHeld(false);
@@ -1403,6 +1460,7 @@
         renderAim = null;
         aimPoint = null;
         window.SolsticeAuraTarget = null;
+        window.SolsticeAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
         return;
@@ -1416,6 +1474,7 @@
         renderAim = null;
         aimPoint = null;
         window.SolsticeAuraTarget = null;
+        window.SolsticeAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
         return;
@@ -1429,6 +1488,7 @@
         renderAim = null;
         aimPoint = null;
         window.SolsticeAuraTarget = null;
+        window.SolsticeAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
 
@@ -1443,6 +1503,11 @@
       aimPoint = selected.point;
       window.SolsticeAuraTarget = selected.actor;
       window.SolsticeAuraTargetAt = performance.now();
+      window.SolsticeAuraAimPoint = {
+        origin: { x: eye.x, y: eye.y, z: eye.z },
+        point: { x: selected.point.x, y: selected.point.y, z: selected.point.z },
+        at: performance.now()
+      };
 
       if (config.mode === 'Single') {
         singleTarget = target;

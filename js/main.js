@@ -18,7 +18,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false});
 
 window.addEventListener('keydown',e=>{
-  if(document.getElementById('solstice-root')&&!document.documentElement.hasAttribute('data-solstice-open')) return;
+  if(!document.getElementById('solstice-root')) return;
   if(e.key==='Insert'){
     e.preventDefault();
     if(!S.binding){ S.open=!S.open; S.wheel=0; killHint(); }

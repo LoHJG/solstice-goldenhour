@@ -788,6 +788,51 @@
     return out.set(aim.x, aim.y, aim.z);
   }
 
+  function headBox(actor) {
+    const entity = actor?._entity;
+    if (!entity) return null;
+
+    const box = entityBox(entity);
+    const position = entityPosition(entity);
+    const height = Math.max(0.2, Number(entity?.h) || 1.8);
+
+    let minX;
+    let minY;
+    let minZ;
+    let maxX;
+    let maxY;
+    let maxZ;
+
+    if (box) {
+      [minX, minY, minZ, maxX, maxY, maxZ] = box;
+    } else {
+      const half = 0.3;
+      minX = position.x - half;
+      minZ = position.z - half;
+      maxX = position.x + half;
+      maxZ = position.z + half;
+      minY = position.y;
+      maxY = position.y + height;
+    }
+
+    const width = maxX - minX;
+    const depth = maxZ - minZ;
+    const halfWidth = Math.min(0.25, width * 0.5);
+    const halfDepth = Math.min(0.25, depth * 0.5);
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const headMinY = Math.max(minY, maxY - 0.4);
+
+    return [
+      cx - halfWidth,
+      headMinY,
+      cz - halfDepth,
+      cx + halfWidth,
+      maxY,
+      cz + halfDepth
+    ];
+  }
+
   function worldLineClear(origin, end) {
     if (!game?.raycast) return true;
     const dx = end.x - origin.x;
@@ -821,6 +866,7 @@
     getGH,
     isEnemy,
     headPoint,
+    headBox,
     worldLineClear,
     getFeature() {
       return null;

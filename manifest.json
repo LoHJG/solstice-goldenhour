@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Solstice",
   "short_name": "Solstice",
-  "version": "1.0.49",
+  "version": "1.0.50",
   "description": "Solstice utilities for GOLDEN HOUR and Potato Epic.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -56,7 +56,9 @@
         "modules/Visual/Watermark.js",
         "modules/Visual/ThirdPerson.js",
         "modules/Visual/ClickGui.js",
+        "modules/Visual/RiseThemes.js",
         "modules/Visual/Interface.js",
+        "modules/Visual/RiseDirect.js",
         "modules/Visual/HudEditor.js",
         "modules/Visual/Arraylist.js",
         "modules/Visual/ESP.js",
@@ -129,7 +131,9 @@
         "extension/boot.js",
         "js/core.js",
         "modules/Visual/ClickGui.js",
+        "modules/Visual/RiseThemes.js",
         "modules/Visual/Interface.js",
+        "modules/Visual/RiseDirect.js",
         "modules/Visual/Arraylist.js",
         "modules/Visual/Watermark.js",
         "modules/Visual/LevelInfo.js",
@@ -210,7 +214,8 @@
         "assets/fonts/*",
         "assets/audio/*",
         "assets/img/seven_days.png",
-        "assets/img/notch.png"
+        "assets/img/notch.png",
+        "rise/*"
       ],
       "matches": [
         "https://www.bilibili.com/*"

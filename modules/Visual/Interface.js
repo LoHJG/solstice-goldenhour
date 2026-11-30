@@ -30,7 +30,7 @@ function customColors(){
   for(let i=1;i<=cnt;i++){const s=im.settings.find(x=>x.n==='Color '+i); if(s) out.push(s.v.slice(0,3));}
   return out.length?out:[[255,255,255]];
 }
-function themed(index){
+function modernThemed(index){
   const th=themeName();
   if(th==='Rainbow'){
     const sec=colorSpeed();
@@ -45,6 +45,33 @@ function themed(index){
   const si=Math.floor(angle/seg);
   const f=angle/seg-si;
   return lerpC(cols[si%cols.length],cols[(si+1)%cols.length],f);
+}
+
+function riseStyleEnabled(){
+  const cg = BY_NAME.ClickGui;
+  return Boolean(cg && cg.settings && cg.settings.find((s) => s.n === 'Style')?.v === 1);
+}
+
+function riseThemeColor(index = 0){
+  const list = window.RISE_THEMES || [];
+  if (!list.length) return [255, 80, 160];
+
+  const saved = Number(S && S.riseTheme);
+  const theme = list[Number.isInteger(saved) && saved >= 0 && saved < list.length ? saved : 0];
+  const raw = theme && Array.isArray(theme.c) && theme.c.length ? theme.c : [[255, 80, 160]];
+  const cols = raw.length === 1 ? [raw[0], raw[0]] : raw;
+
+  const time = 10000 / colorSpeed();
+  const angle = (Math.floor(NOW_MS) + Math.floor(index)) % Math.max(1, Math.floor(time));
+  const seg = time / cols.length;
+  const si = Math.floor(angle / seg);
+  const f = angle / seg - si;
+
+  return lerpC(cols[si % cols.length], cols[(si + 1) % cols.length], f);
+}
+
+function themed(index = 0){
+  return riseStyleEnabled() ? riseThemeColor(index) : modernThemed(index);
 }
 
 window.SolsticeThemeColor = (index = 0) => themed(index);
