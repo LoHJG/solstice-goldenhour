@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Solstice",
   "short_name": "Solstice",
-  "version": "1.0.52",
+  "version": "1.0.53",
   "description": "Solstice utilities for GOLDEN HOUR and Potato Epic.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -30,7 +30,8 @@
       ],
       "js": [
         "extension/protocol.js",
-        "extension/controller.js"
+        "extension/controller.js",
+        "extension/token-login.js"
       ],
       "run_at": "document_start",
       "all_frames": false
@@ -72,6 +73,7 @@
         "modules/Misc/KillSound.js",
         "modules/Visual/BulletTracers.js",
         "modules/Combat/CrouchShot.js",
+        "modules/Misc/CookieLogin.js",
         "js/main.js",
         "js/commands.js",
         "extension/page.js"
@@ -115,7 +117,8 @@
       ],
       "js": [
         "extension/protocol.js",
-        "extension/controller.js"
+        "extension/controller.js",
+        "extension/token-login.js"
       ],
       "run_at": "document_start",
       "all_frames": false
@@ -159,6 +162,7 @@
         "modules/Player/GodMode.js",
         "modules/Player/CreativeInv.js",
         "modules/Misc/TEST.js",
+        "modules/Misc/CookieLogin.js",
         "js/main.js",
         "js/commands.js",
         "extension/page.js"
@@ -215,11 +219,22 @@
         "assets/audio/*",
         "assets/img/seven_days.png",
         "assets/img/notch.png",
-        "rise/*"
+        "rise/*",
+        "extension/cookie-writer.html",
+        "extension/cookie-writer.js"
       ],
       "matches": [
         "https://www.bilibili.com/*"
       ]
     }
+  ],
+  "permissions": [
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://*.bilibili.com/*",
+    "https://*.biligame.com/*",
+    "https://*.bilibili.cn/*",
+    "https://*.huasheng.cn/*"
   ]
 }
